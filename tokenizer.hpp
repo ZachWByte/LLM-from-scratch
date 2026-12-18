@@ -5,6 +5,7 @@
 #include <iterator>
 #include <vector>
 #include <utility>
+#include <cctype>
 #include "hash.hpp"
 
 struct Tokenizer {
@@ -30,6 +31,8 @@ private:
     std::vector<int> MergeMostCommonPair(const std::vector<int>& old_text_passage,
         std::pair<int, int> MostCommon, int newId);
 
+
+
 public:
     // now i can tokenize it fully
     void Train(const std::string& original_text, int VocabSize);
@@ -39,4 +42,13 @@ public:
 
     // decoder (convert the std::vector<int> back into text):
     std::string DecodeText(const std::vector<int>& ids);
+
+    // this is jsut print the ID with the vocab of the word:
+    void PrintVocabList();
+
+    // keep in mind i only need to save  rules because 
+    bool save(const std::string& file_location);
+    bool load(const std::string& file_location);
 };
+
+std::string OpenReadFile(const std::string& file_path);

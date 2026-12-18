@@ -1,0 +1,168 @@
+#include "tensor.hpp"
+
+
+namespace ts {
+    int Tensor::GetIndex(const std::vector<int>& position) {
+        int i = 0;
+        for(int j = 0; j < position.size(); j++) {
+            i = i * Shape[j] + position[j];
+        }
+            return i;
+    }
+
+    std::vector<int> Tensor::ReverseIndex(int Index) const {
+        std::vector<int> pos(Shape.size());
+        for (int d = static_cast<int>(Shape.size() - 1); d >= 0; d--) {
+            pos[d] = Index % Shape[d];
+            Index /= Shape[d];
+        }
+        return pos;
+    }
+
+    float Tensor::GetValue(const std::vector<int>& position) {
+        return Data[GetIndex(position)];
+    }
+
+    void Tensor::SetValue(const std::vector<int>& position, float value) {
+        Data[GetIndex(position)] = value;
+    }
+
+    Tensor TensorAdd(const Tensor& a, const Tensor& b) {
+        // check that its the same shape
+        if(a.Shape != b.Shape) std::cerr << "Shape does not match (Addition)" << std::endl;
+
+        // create a new tensor
+        Tensor NewTensor(a.Shape);
+        for(int i = 0; i < a.Data.size(); i++) {
+            NewTensor.Data[i] = a.Data[i] + b.Data[i];
+        }
+        return NewTensor;
+    }
+
+    
+
+    Tensor TensorMultiply(const Tensor& a, const Tensor& b) {
+        if(a.Shape != b.Shape) std::cerr << "Shape does not match (Multiplication)" << std::endl;
+
+        Tensor NewTensor(a.Shape);
+        for(int i = 0; i < a.Data.size(); i++) {
+            NewTensor.Data[i] = a.Data[i] * b.Data[i];
+        }
+        return NewTensor;
+    }
+
+    
+
+    // this transpose 2 layers (any two dimension that you choose from)
+    Tensor TensorTranspose(const Tensor& t, int d1, int d2) {
+        int dims = t.Shape.size();
+
+        // the new have the same shape, except the 2-axis that are swapped:
+        std::vector<int> NewTensorShape = t.Shape;
+        std::swap(NewTensorShape[d1], NewTensorShape[d2]);
+
+        // create a new tensor
+        Tensor NewTensor(NewTensorShape);
+
+        for(int i = 0; i < t.Data.size(); i++) {
+            int temp = i;
+            std::vector<int> pos = t.ReverseIndex(i);
+            std::swap(pos[d1], pos[d2]);
+            NewTensor.SetValue(pos, t.Data[i]);
+        }
+
+        return NewTensor;
+    }
+
+    Tensor TensorMatrixMult(const Tensor& a, const Tensor& b) {
+        // Check the shapes of both tensor:
+        int d = a.Shape.size();
+
+        // if its smalelr than 2-D
+        if (d < 2) std::cerr << "Tensor too small for matrix multiplication!" << std::endl;
+
+        // if the columns don't match with the row
+        if (a.Shape.size() != b.Shape.size() || a.Shape[d-1] != b.Shape[d-2]) {
+            std::cerr << "Shape mismiatch!" << std::endl;
+        }
+
+        int B = 1; // this is the batch number
+        for (int i = 0; i < d - 2; i++) {
+            if(a.Shape[i] != b.Shape[i]) {
+                std::cerr << "Batch Size does not match" << std::endl;
+            }
+            B *= a.Shape[i];
+        }
+
+        // gather the output shape of it
+        int lasttwo = a.Shape[d-2];
+        int lastone = a.Shape[d-1];
+        std::vector<int> NewShape = a.Shape;
+        NewShape[d-1] = b.Shape[d-1];
+        Tensor NewTensor(NewShape);
+
+        int bcols = b.Shape[d-1];
+        for (int x = 0; x < B; x++) {
+            const float* A = a.Data.data() + x * lasttwo * lastone;
+            const float* B = b.Data.data() + x * lastone * bcols;
+            float* O = NewTensor.Data.data() + x * lasttwo * bcols;
+
+            // 2 D matrix multplication here:
+            for (int i = 0; i < lasttwo; i++) {
+                for(int k = 0; k < lastone; k++) {
+                    for(int j = 0; j < bcols; j++) {
+                        O[i * bcols + j] += A[i * lastone + k] * B[k * bcols + j];
+                    }
+                }
+            }
+        }
+
+        return NewTensor;
+    }
+
+    Tensor TensorSoftMax(const Tensor& t) {
+        int d = t.Shape.size();
+
+        // how it works is that i have a pointer + (Multiplied by the rest except for the row):
+        int cols = t.Shape[d-1];
+        int rows = 1;
+
+        // (Multiply by everything except for the last row) -- the last row is getting "softmaxed"
+        for (int i = 0; i < d - 1; i++) {
+            rows *= t.Shape[i];
+        }
+
+        Tensor NewTensor(t.Shape);
+
+        int ptr = 0;
+        // this loop through the entire rows
+        for(int i = 0; i < rows; i++) {
+            
+            // find the biggest number to avoid integer overflow
+            float largest_number = *std::max_element(t.Data.begin() + ptr, t.Data.begin() + ptr + cols);
+
+            float total_sum = 0.0f;
+            // loop through get the total sum
+            for(int i = 0; i < cols; i++) {
+                NewTensor.Data[ptr + i] = std::exp(t.Data[ptr + i] - largest_number);
+                total_sum += NewTensor.Data[ptr + i];
+            }
+
+            // divide each by the total:
+            for (int i = 0; i < cols; i++) {
+                NewTensor.Data[ptr + i] /= total_sum;
+            }
+
+            ptr += cols;
+        }
+        return NewTensor;
+    }
+
+    Tensor TensorScale(const Tensor& t, float scale) {
+        Tensor NewTensor(t.Shape);
+        for(int i = 0; i < t.Data.size(); i++) {
+            NewTensor.Data[i] = t.Data[i] * scale;
+        }
+        return NewTensor;
+    }
+}

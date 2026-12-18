@@ -1,0 +1,34 @@
+for matrix multiplication:
+
+(this is the shape of the tensor)
+{a, b, c, d} × {x, y, z, w} → {a, b, c, w}
+a == x && b == y
+
+and d == z (because this is the one that is getting multiplied)
+
+
+45
+ok create a tensor (3D) 
+1st dimension store the vocab word eg. 1, 2, 3
+2nd dimension store the embedding (E): 
+3rd dimension store the context (C):
+
+loop through the epochs:
+[40, 51, 58, 63] - supposed my sentence looks like this:
+
+(repeat of x steps)
+    pick any 2 consecutive words
+    dot(E[first word],  C[second word]) -> should be 1
+    dot(E[first word], C[any random word]) -> should be 0
+
+    sigmoid function = 1.0f/(1.0f + std::exp(-result))
+
+    calculate the error = prediction (through the sigmoid function) - label
+
+    C[second] = C[second] - LR * error_real * E[first]
+    C[fake] = C[fake] - LR * errorFake * E[first]
+
+    E[first] = E[first] - lr * sum
+
+    
+    

@@ -18,7 +18,7 @@ std::string OpenReadFile(const std::string& file_path) {
 std::vector<int> Tokenizer::TextToIds(const std::string& text_passage) {
     std::vector<int> List;
     for(char c: text_passage) {
-        List.push_back(c);
+        List.push_back(static_cast<unsigned char>(c));
     }
     return List;
 }
@@ -42,6 +42,7 @@ std::pair<std::pair<int, int>, int> Tokenizer::GetMostCommonPair(const std::vect
     int BestCount = 1;
 
     for(const auto& [p, count] : counts) {
+        if(!std::isalpha(static_cast<unsigned char>(Vocab[p.second][0]))) continue;
         if(count > BestCount) {
             Best = p;
             BestCount = count;
@@ -109,6 +110,13 @@ std::vector<int> Tokenizer::EncodeText(const std::string& text) {
     return new_ids;
 }
 
+void Tokenizer::PrintVocabList() {
+    std::cout << "--- Words (Vocab ID) ---" << "\n";
+    for(int i = 0; i < Vocab.size(); i++) {
+        std::cout << "ID: " << i << " " << Vocab[i] << "\n";
+    }
+}
+
 std::string Tokenizer::DecodeText(const std::vector<int>& ids) {
     std::string DecodedText = "";
 
@@ -116,6 +124,27 @@ std::string Tokenizer::DecodeText(const std::vector<int>& ids) {
     return DecodedText;
 }
 
+bool Tokenizer::save(const std::string& file_location) {
+    std::string actual_location = file_location +  "/vocab.csv";
+    std::ofstream file(actual_location);
+
+    if(!file) {
+        std::cerr << "File location not found!" << "\n";
+        return false;
+    }
+
+    for(const auto& x : Rules) {
+        file << x.first << "," << x.second << "\n";
+    }
+
+    std::cout << "File successful saved at: " << actual_location << "\n";
+}
+
+bool Tokenizer::load(const std::string& file_location) {
+    // there are 3 i need to load 
+}
+
+/*
 int main() {
     std::string textmsg = OpenReadFile("text.txt");
 
@@ -130,3 +159,4 @@ int main() {
     }
 
 }
+*/
