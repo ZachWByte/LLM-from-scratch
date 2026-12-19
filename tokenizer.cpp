@@ -69,13 +69,14 @@ std::vector<int> Tokenizer::MergeMostCommonPair(const std::vector<int>& old_text
     }
 
 void Tokenizer::Train(const std::string& original_text, int VocabSize) {
-    Vocab.clear();
+    /*Vocab.clear(); // can remove this in the case where i am training a new set of text.
     Merges.clear(); // this is a safety feature
-    Rules.clear();
+    Rules.clear();*/
 
     // create the first few ASCII for the vocab (init for the vocab)
+    // this will eventually be removed i guess
     for (int i = 0; i < 256; i++) {
-        Vocab.push_back(std::string(1, static_cast<char>(i)));
+        Vocab.push_back(std::string(1, static_cast<unsigned char>(i)));
     }
 
     std::vector<int> ids = TextToIds(original_text);
@@ -138,10 +139,47 @@ bool Tokenizer::save(const std::string& file_location) {
     }
 
     std::cout << "File successful saved at: " << actual_location << "\n";
+
+    return true;
 }
 
 bool Tokenizer::load(const std::string& file_location) {
-    // there are 3 i need to load 
+    // i will clear everything before first.
+    Vocab.clear(); Merges.clear(); Rules.clear();
+
+    // there are 3 i need to load Merges, Vocab and Rules
+    std::string actual_location = file_location +  "/vocab.csv";
+    std::ifstream file(actual_location);
+
+    if(!file) {
+        std::cerr << "File location not found!" << "\n";
+        return false;
+    }
+
+    // loading up the rules:
+    int first_rule, second_rule;
+    char comma;
+
+    while(file >> first_rule >> comma >> second_rule) {
+        // rmb to delete
+        std::cout << "First: " << first_rule << comma << second_rule << std::endl;
+
+        Rules.push_back({first_rule, second_rule});
+    }
+
+    // create the first few ASCII for the vocab (init for the vocab)
+    for (int i = 0; i < 256; i++) {
+        Vocab.push_back(std::string(1, static_cast<unsigned char>(i)));
+    }
+
+    for(int i = 0; i < Rules.size(); i++) {
+        const std::pair<int, int>& x = Rules[i];
+        Merges[x] = Vocab.size();
+        Vocab.push_back(Vocab[x.first] + Vocab[x.second]);
+        
+    }
+
+    return true;
 }
 
 /*

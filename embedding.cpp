@@ -108,22 +108,48 @@ void embed::TrainEmbeddings(const std::vector<int>& text, int epoch,
         }
     }
 
+ts::Tensor embed::ChunkEmbedder(const std::vector<int>& text) {
+    // can think of this as adding a bias (that is based on the position within itself in the text)
+    int text_size = text.size();
+    ts::Tensor x({text_size, dimension});
+
+    // safety check
+    if(text_size > maxchunk_size) std::cerr << "Text too large" << std::endl;
+
+    for(int i = 0; i < text_size; i++) {
+        int text_id = text[i];
+
+        for(int j = 0; j < dimension; j++) {
+            int position = i * dimension + j;
+            x.Data[position] = EmbedValues.Data[text_id * dimension + j] + PosEmbedValues.Data[position];
+        }
+    }
+
+    return x;
+}
+
 int main() {
     std::string textmsg = OpenReadFile("text.txt");
 
     int vocab_size = 500;
     int dimension_size = 20;
+    int chunk_size = 10;
     std::mt19937 rng(std::random_device{}());
 
     Tokenizer t;
-    embed e(vocab_size, dimension_size ,rng);
+    embed e(vocab_size, dimension_size, chunk_size, rng);
 
-    t.Train(textmsg, vocab_size);
-    e.TrainEmbeddings(t.EncodeText(textmsg), 500, 500, 0.1, 3, rng);
+    //t.Train(textmsg, vocab_size); // not need if can load
+    //t.save("training");
+
+    t.load("training");
+    e.TrainEmbeddings(t.EncodeText(textmsg), 1000, 1000, 0.1, 3, rng);
 
     t.PrintVocabList();
     std::cout << e.WordsSimilarCalculation(t, " woman", " man") << std::endl;
     std::cout << e.WordsSimilarCalculation(t, " story", " man") << std::endl;
     std::cout << e.WordsSimilarCalculation(t, " end", " man") << std::endl;
     std::cout << e.WordsSimilarCalculation(t, " rabbit", " horse") << std::endl;
+    std::cout << e.WordsSimilarCalculation(t, " woman", " girl") << std::endl;
+
 }
