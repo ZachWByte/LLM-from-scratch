@@ -50,4 +50,6 @@ namespace ts {
 
 
     Tensor TensorScale(const Tensor& t, float scale);
+
+    Tensor TensorGeLU(const ts::Tensor& t);
 }

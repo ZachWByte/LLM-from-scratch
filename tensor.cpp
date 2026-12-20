@@ -29,12 +29,14 @@ namespace ts {
 
     Tensor TensorAdd(const Tensor& a, const Tensor& b) {
         // check that its the same shape
-        if(a.Shape != b.Shape) std::cerr << "Shape does not match (Addition)" << std::endl;
+        if(a.Shape != b.Shape && b.Data.size() != a.Shape.back()) 
+            std::cerr << "Shape does not match (Addition)" << std::endl;
 
         // create a new tensor
-        Tensor NewTensor(a.Shape);
+        Tensor NewTensor = a;
+        int size_b = b.Data.size();
         for(int i = 0; i < a.Data.size(); i++) {
-            NewTensor.Data[i] = a.Data[i] + b.Data[i];
+            NewTensor.Data[i] += b.Data[i % size_b];
         }
         return NewTensor;
     }
@@ -162,6 +164,14 @@ namespace ts {
         Tensor NewTensor(t.Shape);
         for(int i = 0; i < t.Data.size(); i++) {
             NewTensor.Data[i] = t.Data[i] * scale;
+        }
+        return NewTensor;
+    }
+
+    Tensor TensorGeLU(const ts::Tensor& t) {
+        Tensor NewTensor = t;
+        for(float& v : NewTensor.Data) {
+            v = 0.5f * v * (1.0f + std::erf(v / std::sqrt(2.0f)));
         }
         return NewTensor;
     }

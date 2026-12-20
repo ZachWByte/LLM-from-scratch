@@ -25,12 +25,32 @@ ts::Tensor head::Forward(const ts::Tensor& t) {
     ScoreTensor = ts::TensorScale(ScoreTensor, 1.0f / std::sqrt(static_cast<float>(dimension)));
 
     // ensure that the parts are masked eg. the parts where Q[m]K[n] where n > m
-    for (int i = 0; i < maxchunk_size; i++) {
-        for(int j = i + 1; j < maxchunk_size; j++) {
-            ScoreTensor.Data[i * maxchunk_size + j] = -INFINITY;
+    for (int i = 0; i < chunk_size; i++) {
+        for(int j = i + 1; j < chunk_size; j++) {
+            ScoreTensor.Data[i * chunk_size + j] = -INFINITY;
         }
     }
 
     ScoreTensor = ts::TensorSoftMax(ScoreTensor);
     return ts::TensorMatrixMult(ScoreTensor, V);
+}
+
+ts::Tensor feedforward::Forward(const ts::Tensor& t) {
+    BeforeFF = t;
+
+    BeforeGeLU = ts::TensorAdd(ts::TensorMatrixMult(t, FirstWeight), FirstBias);
+
+    AfterGeLU = ts::TensorGeLU(BeforeGeLU);
+
+    return ts::TensorAdd(ts::TensorMatrixMult(AfterGeLU, SecondWeight), SecondBias);
+}
+
+// this is to add the residual obtains from both the head and feedforward networks
+ts::Tensor block::Forward(const ts::Tensor& t) {
+    ts::Tensor NewTensor = t;
+    ts::Tensor resultH = h.Forward(t);
+    NewTensor = ts::TensorAdd(NewTensor, resultH);
+    ts::Tensor resultFF = ff.Forward(NewTensor);
+    return ts::TensorAdd(NewTensor, resultFF);
+    
 }

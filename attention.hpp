@@ -32,6 +32,48 @@ struct head {
 
     private:
     void Calculate(const ts::Tensor& t);
+};
 
+struct feedforward {
+    // feedforward help to stretch the thing and 
+    // storing most of the information here
+    int scale = 4; // default scale
+    int dimension;
+
+    ts::Tensor FirstWeight, FirstBias;
+    ts::Tensor SecondWeight, SecondBias;
+
+    // this is mainly for backpropagation:
+    ts::Tensor BeforeFF, BeforeGeLU, AfterGeLU;
+
+    feedforward(int scaling, int dim, std::mt19937& rng) : scale(scaling), dimension(dim),
+    FirstWeight({dimension, dimension * scaling}), FirstBias({1, dimension * scaling}),
+    SecondWeight({dimension * scaling, dimension}), SecondBias({1, dimension}),
+    BeforeFF({0,0}), BeforeGeLU({0,0}), AfterGeLU({0,0 }) {
+        std::normal_distribution<float> Generator(0.00f, 0.02f);
+
+        for(float& f : FirstWeight.Data) f = Generator(rng);
+        for(float& f : SecondWeight.Data) f = Generator(rng);
+        for(float& f : FirstBias.Data) f = Generator(rng);
+        for(float& f : SecondBias.Data) f = Generator(rng);
+    }
+
+    ts::Tensor Forward(const ts::Tensor& t);
+
+};
+
+// this is a block that will contain a head and a feedforward
+struct block {
+    int dimension;
+    int max_chunksize;
+    head h;
+    feedforward ff;
     
+    block(int dim, int maxchunksize, std::mt19937& rng) : dimension(dim), max_chunksize(maxchunksize),
+    h({max_chunksize, dimension, rng}), 
+    ff({5, dimension, rng}) {
+
+    };
+
+    ts::Tensor Forward(const ts::Tensor& t);
 };
