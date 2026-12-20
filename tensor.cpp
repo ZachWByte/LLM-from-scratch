@@ -85,7 +85,14 @@ namespace ts {
 
         // if the columns don't match with the row
         if (a.Shape.size() != b.Shape.size() || a.Shape[d-1] != b.Shape[d-2]) {
-            std::cerr << "Shape mismiatch!" << std::endl;
+            std::cerr << "Shape Mismatch:";
+            std::cerr << "First Shape" << std::endl;
+            for (int s : a.Shape) std::cerr << s << " ";
+
+            std::cerr << "Second Shape" << std::endl;
+            for (int s : b.Shape) std::cerr << s << " ";
+            
+            std::cerr << "\n";
         }
 
         int B = 1; // this is the batch number

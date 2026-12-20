@@ -11,15 +11,15 @@
 struct embed {
     int dimension = 0;
     int vocab_size = 0;
-    int pos_size = 0; // how long is one phrase in particular (to analyse the position emb)
+    int maxchunk_size = 0; // how long is one phrase in particular (to analyse the position emb)
     ts::Tensor EmbedValues;
     ts::Tensor ContextValues;
     ts::Tensor PosEmbedValues;
 
     // P is the chunk position size (ie. how large can a chunk be.)
     embed(int V, int D, int P, std::mt19937& rng) : 
-    vocab_size(V), dimension(D), pos_size(P), EmbedValues({vocab_size, dimension}), 
-    ContextValues({vocab_size, dimension}), PosEmbedValues({pos_size, dimension})
+    vocab_size(V), dimension(D), maxchunk_size(P), EmbedValues({vocab_size, dimension}), 
+    ContextValues({vocab_size, dimension}), PosEmbedValues({maxchunk_size, dimension})
     {
         std::uniform_real_distribution<float> dist(-0.5f / dimension, 0.5f / dimension);
         std::uniform_real_distribution<float> dist2(0.0f, 0.015f);
@@ -52,6 +52,7 @@ struct embed {
     // this looks at the position of the text relative to its chunk
     // then adds the positioner embeder (if that makes sense)
     // returning a tensor we call x
+
     ts::Tensor ChunkEmbedder(const std::vector<int>& text);
 };
 

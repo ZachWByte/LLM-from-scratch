@@ -70,7 +70,7 @@ struct block {
     feedforward ff;
     
     block(int dim, int maxchunksize, std::mt19937& rng) : dimension(dim), max_chunksize(maxchunksize),
-    h({max_chunksize, dimension, rng}), 
+    h({dimension, max_chunksize, rng}), 
     ff({5, dimension, rng}) {
 
     };

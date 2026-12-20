@@ -68,7 +68,7 @@ std::vector<int> Tokenizer::MergeMostCommonPair(const std::vector<int>& old_text
     return new_text_passage;
     }
 
-void Tokenizer::Train(const std::string& original_text, int VocabSize) {
+void Tokenizer::Train(const std::string& original_text) {
     /*Vocab.clear(); // can remove this in the case where i am training a new set of text.
     Merges.clear(); // this is a safety feature
     Rules.clear();*/
@@ -81,7 +81,7 @@ void Tokenizer::Train(const std::string& original_text, int VocabSize) {
 
     std::vector<int> ids = TextToIds(original_text);
 
-    while(Vocab.size() < VocabSize) {
+    while(Vocab.size() < vocab_size) {
         // Find the pair that is the most common
         std::pair<std::pair<int, int>, int> MostCommon = GetMostCommonPair(ids);
 

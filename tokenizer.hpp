@@ -10,6 +10,7 @@
 
 struct Tokenizer {
 private:
+    int vocab_size;
     // position: ID, letter / chars : string
     std::vector<std::string> Vocab; // vocab is like a dictionary
 
@@ -35,7 +36,7 @@ private:
 
 public:
     // now i can tokenize it fully
-    void Train(const std::string& original_text, int VocabSize);
+    void Train(const std::string& original_text);
 
     // encoder (pass it a text and it encodes it into std::vector using the vocab that it learnt)
     std::vector<int> EncodeText(const std::string& text);
@@ -49,6 +50,8 @@ public:
     // keep in mind i only need to save  rules because 
     bool save(const std::string& file_location);
     bool load(const std::string& file_location);
+
+    Tokenizer(int vocabSize) : vocab_size(vocabSize) {};
 };
 
 std::string OpenReadFile(const std::string& file_path);

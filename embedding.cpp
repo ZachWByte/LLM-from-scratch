@@ -128,6 +128,7 @@ ts::Tensor embed::ChunkEmbedder(const std::vector<int>& text) {
     return x;
 }
 
+/*
 int main() {
     std::string textmsg = OpenReadFile("text.txt");
 
@@ -136,10 +137,10 @@ int main() {
     int chunk_size = 10;
     std::mt19937 rng(std::random_device{}());
 
-    Tokenizer t;
+    Tokenizer t(vocab_size);
     embed e(vocab_size, dimension_size, chunk_size, rng);
 
-    //t.Train(textmsg, vocab_size); // not need if can load
+    //t.Train(textmsg); // not need if can load
     //t.save("training");
 
     t.load("training");
@@ -153,3 +154,4 @@ int main() {
     std::cout << e.WordsSimilarCalculation(t, " woman", " girl") << std::endl;
 
 }
+    */
