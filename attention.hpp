@@ -9,6 +9,7 @@ struct head {
     public:
     int dimension = 0;
     int maxchunk_size = 0;
+    int head_size = 0;
 
     ts::Tensor WeightQ, WeightK, WeightV;
     // Query, K, Values
@@ -19,16 +20,15 @@ struct head {
     // this is for backpropagation
     ts::Tensor SavedA, SavedX;
 
-    head(int Dim, int MaxChunkSize, std::mt19937& rng) : dimension(Dim), maxchunk_size(MaxChunkSize),
-    WeightQ({dimension, dimension}), WeightK({dimension, dimension}), WeightV({dimension, dimension}),
+    head(int Dim, int MaxChunkSize, int headsize, std::mt19937& rng) : dimension(Dim), 
+    maxchunk_size(MaxChunkSize), head_size(headsize),
+    WeightQ({dimension, head_size}), WeightK({dimension, head_size}), WeightV({dimension, head_size}),
     Q({0,0}), K({0,0}), V({0,0}), SavedA({0,0}), SavedX({0,0}) {
         std::normal_distribution<float> Generator(0.00f, 0.02f);
 
-        for(int i = 0; i < dimension * dimension; i++) {
-            WeightK.Data[i] = Generator(rng);
-            WeightQ.Data[i] = Generator(rng);
-            WeightV.Data[i] = Generator(rng);
-        }
+        for (float& f : WeightQ.Data) f = Generator(rng);
+        for (float& f : WeightK.Data) f = Generator(rng);
+        for (float& f : WeightV.Data) f = Generator(rng);
     };
 
     ts::Tensor Forward(const ts::Tensor& t);
@@ -77,18 +77,41 @@ struct feedforward {
 struct block {
     int dimension;
     int max_chunksize;
-    head h;
-    feedforward ff;
-    
-    block(int dim, int maxchunksize, std::mt19937& rng) : dimension(dim), max_chunksize(maxchunksize),
-    h({dimension, max_chunksize, rng}), 
-    ff({5, dimension, rng}) {
+    int head_size;
 
+    std::vector<head> HeadsStorage;
+    feedforward ff;
+
+    ts::Tensor SavedJoined; // this is for backpropagation
+    ts::Tensor HeadCombiner; // this [dimension, dimension]
+    
+    block(int dim, int maxchunksize, int headsize, std::mt19937& rng) : 
+    dimension(dim), max_chunksize(maxchunksize), head_size(headsize), SavedJoined({0,0}),
+    ff({5, dimension, rng}), HeadCombiner({dimension, dimension}) {
+
+        // there should be some check before this to ensure u can divide (or multiply it before)
+        int numberOfheads = static_cast<int>(dimension / headsize);
+
+        // head(int Dim, int MaxChunkSize, int headsize, std::mt19937& rng)
+        for(int i = 0; i < numberOfheads; i++)
+            HeadsStorage.push_back({dimension, max_chunksize, head_size, rng});
+
+        std::normal_distribution<float> Generator(0.0f, 0.02f);
+        for(float& f : HeadCombiner.Data) {
+            f = Generator(rng);
+        }
     };
 
     ts::Tensor Forward(const ts::Tensor& t);
 
+
+
     ts::Tensor Backward(const ts::Tensor& t, float LR);
 
-    
+private:
+// this gives the results by looping through the entire heads vector
+    ts::Tensor ForwardHeads(const ts::Tensor& t);
+
+    // this is for the backpropagation
+    ts::Tensor BackwardHeads(const ts::Tensor& t, float LR);
 };

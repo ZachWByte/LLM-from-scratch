@@ -3,6 +3,7 @@
 #include <vector>
 #include <utility>
 #include <cmath>
+#include <fstream>
 
 // this is going to be a float tensor
 namespace ts {
@@ -62,4 +63,8 @@ namespace ts {
 
     // this collapses the rows (the first 0th pos shape in the vector) - for the bias function
     Tensor TensorSumRows(const Tensor& t);
+
+
+    // this is for saving / loading
+    bool SaveTensor(std::ofstream& f, const Tensor& t);
 }

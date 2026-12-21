@@ -122,11 +122,30 @@ void feedforward::NudgeWeights(const ts::Tensor& dFW, const ts::Tensor& dFB,
 // this is to add the residual obtains from both the head and feedforward networks
 ts::Tensor block::Forward(const ts::Tensor& t) {
     ts::Tensor NewTensor = t;
-    ts::Tensor resultH = h.Forward(t);
+    ts::Tensor resultH = ForwardHeads(t);
     NewTensor = ts::TensorAdd(NewTensor, resultH);
     ts::Tensor resultFF = ff.Forward(NewTensor);
     return ts::TensorAdd(NewTensor, resultFF);
     
+}
+
+ts::Tensor block::ForwardHeads(const ts::Tensor& t) {
+    SavedJoined = ts::Tensor({t.Shape[0], dimension});
+
+    // loop through all the heads and call its forward
+    // before conceniatiing them together 
+    for(int i = 0; i < HeadsStorage.size(); i++) {
+        // this size should be [token_size, head_size]
+        ts::Tensor EachHeadResult = HeadsStorage[i].Forward(t); 
+
+        for(int ii = 0; ii < t.Shape[0]; ii++) {
+            for(int jj = 0; jj < head_size; jj++){
+                SavedJoined.Data[ii * dimension + i * head_size + jj] = EachHeadResult.Data[ii * head_size + jj];
+            }
+        }
+    }
+
+    return ts::TensorMatrixMult(SavedJoined, HeadCombiner);
 }
 
 // finalise backpropgation for block for both the FF and the head
@@ -135,8 +154,28 @@ ts::Tensor block::Backward(const ts::Tensor& t, float LR) {
     ts::Tensor gradFF = ff.BackWard(t, LR);
     ts::Tensor gradMiddle = ts::TensorAdd(t, gradFF);
 
-    ts::Tensor gradH = h.BackWard(gradMiddle, LR);
+    ts::Tensor gradH = BackwardHeads(gradMiddle, LR);
     return ts::TensorAdd(gradMiddle, gradH);
+}
+
+ts::Tensor block::BackwardHeads(const ts::Tensor& t, float LR) {
+    int T = t.Shape[0];
+
+    ts::Tensor gradCombiner = ts::TensorMatrixMult(ts::TensorTranspose(SavedJoined, 0, 1), t);
+    ts::Tensor gradJoined = ts::TensorMatrixMult(t, ts::TensorTranspose(HeadCombiner, 0, 1));
+
+    ts::Tensor gradIn({T, dimension});
+    for (int i = 0; i < (int)HeadsStorage.size(); i++) {
+        ts::Tensor piece({T, head_size});
+        for (int ii = 0; ii < T; ii++)
+            for (int jj = 0; jj < head_size; jj++)
+                piece.Data[ii * head_size + jj] = gradJoined.Data[ii * dimension + i * head_size + jj];
+
+        gradIn = ts::TensorAdd(gradIn, HeadsStorage[i].BackWard(piece, LR));
+    }
+
+    HeadCombiner = ts::TensorSubtract(HeadCombiner, ts::TensorScale(gradCombiner, LR));
+    return gradIn;
 }
 
 

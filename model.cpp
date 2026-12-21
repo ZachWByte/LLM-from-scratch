@@ -106,11 +106,12 @@ int main() {
     int vocab_size = 500;
     int dimension_size = 20;
     int chunk_size = 10;
+    int head_size = 5;
 
 
     std::mt19937 rng(std::random_device{}());
 
-    Model LLM(vocab_size, dimension_size, chunk_size, 4, rng);
+    Model LLM(vocab_size, dimension_size, chunk_size, head_size, 4, rng);
 
     // loads the training data
     LLM.tokenizer_model.load("training");

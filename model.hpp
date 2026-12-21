@@ -3,7 +3,7 @@
 #include "embedding.hpp"
 
 struct Model {
-    int vocab_size, dimension, max_chunk_size;
+    int vocab_size, dimension, max_chunk_size, head_size;
 
     std::mt19937& rng;
 
@@ -23,8 +23,10 @@ struct Model {
     ts::Tensor BeforeTensorToScore;
 
 
-    Model(int VOCAB_SIZE, int DIMENSION, int MAXCHUNKSIZE, int NUMBEROFBLOCKS, std::mt19937& RNG) : vocab_size(VOCAB_SIZE), dimension(DIMENSION),
-    tokenizer_model({vocab_size}), rng(RNG), max_chunk_size(MAXCHUNKSIZE), number_blocks(NUMBEROFBLOCKS),
+    Model(int VOCAB_SIZE, int DIMENSION, int MAXCHUNKSIZE, int NUMBEROFBLOCKS, 
+    int HEADSIZE, std::mt19937& RNG) : vocab_size(VOCAB_SIZE), dimension(DIMENSION),
+    tokenizer_model({vocab_size}), 
+    rng(RNG), max_chunk_size(MAXCHUNKSIZE), number_blocks(NUMBEROFBLOCKS), head_size(HEADSIZE),
     embed_model({vocab_size, dimension, max_chunk_size, rng}),
     TensorToScore({dimension, vocab_size}),
     BeforeTensorToScore({0,0}) {
@@ -32,7 +34,7 @@ struct Model {
         std::normal_distribution<float> Generator(0.0f, 0.02f);
 
         // initialise the BlockLists
-        for(int i = 0; i < number_blocks; i++) BlockLists.push_back({dimension, max_chunk_size, rng});
+        for(int i = 0; i < number_blocks; i++) BlockLists.push_back({dimension, max_chunk_size, head_size, rng});
 
         // intialise the TensorToscore:
         for(float& f : TensorToScore.Data) f = Generator(rng);
