@@ -262,4 +262,55 @@ namespace ts {
 
         return NewTensor;
     }
+
+    // saving and loading tensor:
+    bool SaveTensor(std::ofstream& f, const Tensor& t) {
+        int dimensions = t.Shape.size();
+        
+        f << std::setprecision(9); // the precision for floating point
+        f << dimensions << "\n";
+
+        for (int layer : t.Shape) {
+            f << layer << ",";
+        }
+        f << "\n";
+
+        // check that the data represents the shape
+        for (float value : t.Data) f << value << ",";
+        f << "\n";
+
+        return f.good();
+    }
+
+    bool LoadTensor(std::ifstream& f, Tensor& t) {
+        char comma;
+
+        // create the tensor
+        int dimensions;
+        f >> dimensions;
+
+        std::vector<int> Shape;
+        int times = 1;
+        for(int i = 0; i < dimensions; i++) {
+            int x;
+            f >> x >> comma;
+            times *= x;
+            Shape.push_back(x);
+        }
+
+        Tensor NewTensor(Shape);
+
+        for(int j = 0; j < times; j++) {
+            float x;
+            f >> x >> comma;
+            NewTensor.Data[j] = x;
+        }
+
+        t = NewTensor;
+
+        return true;
+
+        
+
+    }
 }

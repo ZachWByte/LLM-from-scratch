@@ -18,11 +18,11 @@ int Model::PredictNextToken(const std::vector<int>& Chunk) {
     // to see whats the prediction look at the last row of this matrix of scores
     ts::Tensor scores = Forward(Chunk); 
 
-    int start = (scores.Shape[0] - 1) * vocab_size;
+    int start = (scores.Shape[0] - 1) * Config.vocab_size;
 
     float best_score = scores.Data[start];
     int best_id = 0;
-    for (int j = 1; j < vocab_size; j++) {
+    for (int j = 1; j < Config.vocab_size; j++) {
         if (scores.Data[start + j] > best_score) {
             best_score = scores.Data[start + j];
             best_id = j;
@@ -35,7 +35,7 @@ int Model::PredictNextToken(const std::vector<int>& Chunk) {
 void Model::Train(const std::string& Text, int epochs, int steps, float LR) {
     std::vector<int> EncodedText = tokenizer_model .EncodeText(Text);
 
-    std::uniform_int_distribution<int> RNGLength(3, max_chunk_size);
+    std::uniform_int_distribution<int> RNGLength(3, Config.max_chunk_size);
     
 
     for(int e = 0; e < epochs; e++) {
@@ -57,7 +57,7 @@ void Model::Train(const std::string& Text, int epochs, int steps, float LR) {
 
             // calculate the loss (this is just to see the model's eff)
             for(int i = 0; i < randomLength; i++) {
-                int spot = i * vocab_size + Answers[i];
+                int spot = i * Config.vocab_size + Answers[i];
                 total_loss += -std::log(ProbSoftMaxed.Data[spot]); // this is just to keep track of loss over time
                 ProbSoftMaxed.Data[spot] -= 1.0f; // only subtract away the correct answer
                 // the loss for previous is literally just - of the current value (because its 0)
@@ -99,6 +99,101 @@ void Model::BackWard(const ts::Tensor& Difference, float LR) {
     
 }
 
+// saving of stuff //
+bool Model::SaveConfig(const std::string& path) {
+    // what do i save:
+    std::string actual_location = path +  "/config.csv";
+    std::ofstream file(actual_location);
+
+    if(!file) return false;
+
+    file << "vocab_size" << "," << Config.vocab_size << "\n";
+    file << "dimension" << "," << Config.dimension << "\n";
+    file << "max_chunk_size" << "," << Config.max_chunk_size << "\n";
+    file << "head_size" << "," << Config.head_size << "\n";
+    file << "number_blocks" << "," << Config.number_blocks << "\n";
+
+    return true;
+}
+
+ModelConfig Model::LoadConfig(const std::string& path) {
+    std::string actual_location = path +  "/config.csv";
+    std::ifstream file(actual_location);
+
+    int v, d, c, h, nb;
+    std::string data;
+    if(std::getline(file >> std::ws, data, ',') && data == "vocab_size") file >> v; else std::cerr << "error";
+    if(std::getline(file >> std::ws, data, ',') && data == "dimension") file >> d; else std::cerr << "error";
+    if(std::getline(file >> std::ws, data, ',') && data == "max_chunk_size") file >> c; else std::cerr << "error";
+    if(std::getline(file >> std::ws, data, ',') && data == "head_size") file >> h; else std::cerr << "error";
+    if(std::getline(file >> std::ws, data, ',') && data == "number_blocks") file >> nb; else std::cerr << "error";
+    
+    return ModelConfig{v, d, c, h, nb};
+}
+
+bool Model::SaveEmbed(const std::string& path) {
+    std::string actual_location = path +  "/embed.csv";
+    std::ofstream file(actual_location);
+
+    return ts::SaveTensor(file, embed_model.EmbedValues) && ts::SaveTensor(file, embed_model.PosEmbedValues);
+}
+
+bool Model::LoadEmbed(const std::string& path) {
+    std::string actual_location = path +  "/embed.csv";
+    std::ifstream file(actual_location);
+
+    if(!file) { std::cerr << "Unable to find " << path + "/embed.csv" << std::endl; return false; }
+
+    ts::Tensor NewEmbedValues({Config.vocab_size, Config.dimension});
+    ts::Tensor NewPosEmbedValues({Config.max_chunk_size, Config.dimension});
+    if(!ts::LoadTensor(file, NewEmbedValues)) {std::cerr << "Unable to load Tensor" << std::endl; return false;}
+    if(!ts::LoadTensor(file, NewPosEmbedValues)) {std::cerr << "Unable to load Tensor" << std::endl; return false;}
+
+    embed_model.EmbedValues = NewEmbedValues;
+    embed_model.PosEmbedValues = NewPosEmbedValues;
+
+    return true;
+}
+
+bool Model::SaveBlock(const std::string& path) {
+    std::string actual_location = path +  "/blocks.csv";
+    std::ofstream file(actual_location);
+
+    for(block& b : BlockLists) {
+        for(head& h : b.HeadsStorage) {
+            if(!ts::SaveTensor(file, h.WeightQ) || !ts::SaveTensor(file, h.WeightK) ||
+                !ts::SaveTensor(file, h.WeightV)) {
+                    std::cerr << "Unable to save Weight" << std::endl; return false;
+                }
+        }
+        if (!ts::SaveTensor(file, b.HeadCombiner)) return false;
+        if (!ts::SaveTensor(file, b.ff.FirstWeight) || 
+        !ts::SaveTensor(file, b.ff.FirstBias))  return false;
+        if (!ts::SaveTensor(file, b.ff.SecondWeight) || 
+        !ts::SaveTensor(file, b.ff.SecondBias)) return false;
+
+    }
+    return true;
+}
+
+bool Model::LoadBlock(const std::string& path) {
+    std::string actual_location = path +  "/blocks.csv";
+    std::ifstream file(actual_location);
+
+    if(!file) { std::cerr << "Unable to find " << path + "/embed.csv" << std::endl; return false; }
+
+    // see how many blocks are there
+    for(block& b : BlockLists) {
+        for(head& h : b.HeadsStorage) {
+            ts::LoadTensor(file, h.WeightK);
+        }
+    }
+}
+
+
+
+
+
 
 int main() {
     std::string textmsg = OpenReadFile("text.txt");
@@ -111,7 +206,9 @@ int main() {
 
     std::mt19937 rng(std::random_device{}());
 
-    Model LLM(vocab_size, dimension_size, chunk_size, head_size, 4, rng);
+    ModelConfig Config(vocab_size, dimension_size, chunk_size, head_size, 5);
+
+    Model LLM(Config, rng);
 
     // loads the training data
     LLM.tokenizer_model.load("training");
@@ -149,13 +246,9 @@ int main() {
         int x = LLM.PredictNextToken(Short_Chunk);
         std::cout << s << t.DecodeText({x}) << std::endl;
     }
-
-
-    
-    
-
-
 }
+
+
 
 
 

@@ -58,6 +58,7 @@ struct embed {
     ts::Tensor ChunkEmbedder(const std::vector<int>& text);
 
     void Backward(const ts::Tensor& dE, float LR);
+    
 };
 
 namespace ts {

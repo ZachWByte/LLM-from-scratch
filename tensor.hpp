@@ -4,6 +4,7 @@
 #include <utility>
 #include <cmath>
 #include <fstream>
+#include <iomanip>
 
 // this is going to be a float tensor
 namespace ts {
@@ -67,4 +68,6 @@ namespace ts {
 
     // this is for saving / loading
     bool SaveTensor(std::ofstream& f, const Tensor& t);
+
+    bool LoadTensor(std::ifstream& f, Tensor& t);
 }
