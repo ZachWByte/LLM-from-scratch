@@ -84,6 +84,41 @@ ts::Tensor feedforward::Forward(const ts::Tensor& t) {
     return ts::TensorAdd(ts::TensorMatrixMult(AfterGeLU, SecondWeight), SecondBias);
 }
 
+ts::Tensor feedforward::BackWard(const ts::Tensor& t, float LR) {
+    // first step unod the SecondBias
+    ts::Tensor gradSecBias = ts::TensorSumRows(t);
+
+    // undo the AfterGeLU and SecondWeight:
+    ts::Tensor gradSecWeight = ts::TensorMatrixMult(ts::TensorTranspose(AfterGeLU, 1, 0), t);
+    ts::Tensor gradAfterGeLU = ts::TensorMatrixMult(t, ts::TensorTranspose(SecondWeight, 1, 0));
+
+    // undo the GeLU
+    ts::Tensor gradBeforeGeLU = ts::ReverseGeLU(BeforeGeLU, gradAfterGeLU);
+
+    // undo the first bias:
+    ts::Tensor gradFirstBias = ts::TensorSumRows(gradBeforeGeLU);
+
+    // undo the first weight:
+    ts::Tensor gradFirstWeight = ts::TensorMatrixMult(ts::TensorTranspose(BeforeFF, 1, 0), gradBeforeGeLU);
+
+    // hte back
+    ts::Tensor NextGrad = ts::TensorMatrixMult(gradBeforeGeLU, ts::TensorTranspose(FirstWeight, 1, 0));
+
+    // edit the weigths
+    NudgeWeights(gradFirstWeight, gradFirstBias, gradSecWeight, gradSecBias, LR);
+
+    return NextGrad;
+}
+
+void feedforward::NudgeWeights(const ts::Tensor& dFW, const ts::Tensor& dFB, 
+        const ts::Tensor& dSW, const ts::Tensor& dSB, float LR) {
+
+    FirstBias = ts::TensorSubtract(FirstBias, ts::TensorScale(dFB, LR));
+    FirstWeight = ts::TensorSubtract(FirstWeight, ts::TensorScale(dFW, LR));
+    SecondBias = ts::TensorSubtract(SecondBias, ts::TensorScale(dSB, LR));
+    SecondWeight = ts::TensorSubtract(SecondWeight, ts::TensorScale(dSW, LR));
+}
+
 // this is to add the residual obtains from both the head and feedforward networks
 ts::Tensor block::Forward(const ts::Tensor& t) {
     ts::Tensor NewTensor = t;
@@ -93,4 +128,15 @@ ts::Tensor block::Forward(const ts::Tensor& t) {
     return ts::TensorAdd(NewTensor, resultFF);
     
 }
+
+// finalise backpropgation for block for both the FF and the head
+ts::Tensor block::Backward(const ts::Tensor& t, float LR) {
+    // undo the output for the ff first
+    ts::Tensor gradFF = ff.BackWard(t, LR);
+    ts::Tensor gradMiddle = ts::TensorAdd(t, gradFF);
+
+    ts::Tensor gradH = h.BackWard(gradMiddle, LR);
+    return ts::TensorAdd(gradMiddle, gradH);
+}
+
 

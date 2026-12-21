@@ -67,6 +67,10 @@ struct feedforward {
 
     ts::Tensor Forward(const ts::Tensor& t);
 
+    ts::Tensor BackWard(const ts::Tensor& t, float LR);
+    void NudgeWeights(const ts::Tensor& dFW, const ts::Tensor& dFB, 
+        const ts::Tensor& dSW, const ts::Tensor& dSB, float LR);
+
 };
 
 // this is a block that will contain a head and a feedforward
@@ -83,4 +87,8 @@ struct block {
     };
 
     ts::Tensor Forward(const ts::Tensor& t);
+
+    ts::Tensor Backward(const ts::Tensor& t, float LR);
+
+    
 };

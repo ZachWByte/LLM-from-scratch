@@ -49,11 +49,15 @@ struct embed {
     void TrainPosEmbeddings(const std::vector<int>& text, int epoch, int number_per_epoch,
     float LC, std::mt19937& rng);
 
+    std::vector<int> SavedText;
+
     // this looks at the position of the text relative to its chunk
     // then adds the positioner embeder (if that makes sense)
     // returning a tensor we call x
 
     ts::Tensor ChunkEmbedder(const std::vector<int>& text);
+
+    void Backward(const ts::Tensor& dE, float LR);
 };
 
 namespace ts {

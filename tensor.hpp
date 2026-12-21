@@ -37,7 +37,7 @@ namespace ts {
 
     // here are some functions to help
     Tensor TensorAdd(const Tensor& a, const Tensor& b);
-    Tensor TensorAddThree(const Tensor& a, const Tensor& b, const Tensor& c);
+    Tensor TensorAddThree(const Tensor& a, const Tensor& b, const Tensor& c); // this is jsut optimisation LOOl
 
     Tensor TensorSubtract(const Tensor& a, const Tensor& b);
 
@@ -55,6 +55,11 @@ namespace ts {
     Tensor TensorScale(const Tensor& t, float scale);
 
     Tensor TensorGeLU(const Tensor& t);
+    Tensor ReverseGeLU(const Tensor& t, const Tensor& gradT);
 
     Tensor ReverseSoftMax(const Tensor& t, const Tensor& gradT);
+
+
+    // this collapses the rows (the first 0th pos shape in the vector) - for the bias function
+    Tensor TensorSumRows(const Tensor& t);
 }

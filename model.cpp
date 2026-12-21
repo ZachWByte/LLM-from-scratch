@@ -87,6 +87,15 @@ void Model::BackWard(const ts::Tensor& Difference, float LR) {
     ts::Tensor AfterTTS = ts::TensorMatrixMult(DifferenceTTS, ts::TensorTranspose(TensorToScore,0,1));
     // to adjust the weight of TensorToScore
     TensorToScore = ts::TensorSubtract(TensorToScore, ts::TensorScale(GradTTS,LR));
+
+
+    // now adjust the blocks:
+    ts::Tensor gradBlock = AfterTTS;
+    for(int i = BlockLists.size() - 1; i >= 0; i--) {
+        gradBlock = BlockLists[i].Backward(gradBlock, LR);
+    }
+
+    // left with postiioal embeddings and e,beddings;
     
 }
 
@@ -123,18 +132,26 @@ int main() {
     std::cout << LLM.embed_model.WordsSimilarCalculation(t, " woman", " girl") << std::endl;
 
     // now time to encode the text (haven't train it yet)
-    std::vector<int> Short_Chunk = t.EncodeText("One sheep");
-    std::cout << "number of tokens: " << Short_Chunk.size() << std::endl;
+    
 
-    // output the token number
-    for(const int& x : Short_Chunk)
-    std::cout << x << " ";
 
-    //int x = LLM.PredictNextToken(Short_Chunk);
+    //
 
-    LLM.Train(textmsg, 20, 25, 0.01f);
+    LLM.Train(textmsg, 100, 105, 0.01f);
 
-    //std::cout << " the next id is " << x << std::endl;
+    std::vector<std::string> PossiblePrompts = {
+        "One sheep", "My cat", "We cooked", "The farmer", "One Sheep"
+    };
+
+    for(const std::string& s : PossiblePrompts) {
+        std::vector<int> Short_Chunk = t.EncodeText(s);
+        int x = LLM.PredictNextToken(Short_Chunk);
+        std::cout << s << t.DecodeText({x}) << std::endl;
+    }
+
+
+    
+    
 
 
 }

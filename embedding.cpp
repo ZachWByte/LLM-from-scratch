@@ -85,9 +85,6 @@ void embed::TrainEmbeddings(const std::vector<int>& text, int epoch,
                 int first_word = text[p];
                 int second_word = text[p + w];
 
-                
-
-
                 if(RandomChance(rng) < 0.5f) {
                     std::swap(first_word, second_word);
                 }
@@ -116,6 +113,9 @@ ts::Tensor embed::ChunkEmbedder(const std::vector<int>& text) {
     // safety check
     if(text_size > maxchunk_size) std::cerr << "Text too large" << std::endl;
 
+    // this is for backpropagation:
+    SavedText = text;
+
     for(int i = 0; i < text_size; i++) {
         int text_id = text[i];
 
@@ -126,6 +126,21 @@ ts::Tensor embed::ChunkEmbedder(const std::vector<int>& text) {
     }
 
     return x;
+}
+
+void embed::Backward(const ts::Tensor& dE, float LR) {
+    int textSize = SavedText.size();
+
+    for(int i = 0; i < textSize; i++) {
+        int TextID = SavedText[i];
+        for (int j = 0; j < dimension; j++) {
+            int position = i * dimension + j;
+            float dD = LR * dE.Data[position];
+
+            EmbedValues.Data[TextID * dimension + j] -= dD;
+            PosEmbedValues.Data[position] -= dD;
+        }
+    }
 }
 
 /*

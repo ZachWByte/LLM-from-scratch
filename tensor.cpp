@@ -209,6 +209,18 @@ namespace ts {
         return NewTensor;
     }
 
+    Tensor ReverseGeLU(const Tensor& t, const Tensor& gradT) {
+        Tensor Newtensor(t.Shape);
+
+        for(int i = 0; i < t.Data.size(); i++) {
+            float val = t.Data[i];
+            float cdf = 0.5f * (1.0f + std::erf(val / std::sqrt(2.0f)));
+            float pdf = std::exp(-0.5f * val * val) / std::sqrt(2.0f * 3.141592f);
+            Newtensor.Data[i] = gradT.Data[i] * (cdf + val * pdf);
+        }
+        return Newtensor;
+    }
+
     Tensor ReverseSoftMax(const Tensor& t, const Tensor& gradT) {
         // ensure that the shpae matches
         if(t.Shape != gradT.Shape) {
@@ -235,5 +247,19 @@ namespace ts {
         }
 
         return gradS;
+    }
+
+    Tensor TensorSumRows(const Tensor& t) {
+        std::vector<int> NewShape = t.Shape;
+        NewShape[0] = 1;
+        Tensor NewTensor(NewShape);
+
+        int columns = NewTensor.Data.size();
+
+        for(int i =0; i < t.Data.size(); i++) {
+            NewTensor.Data[i % columns] += t.Data[i];
+        }
+
+        return NewTensor;
     }
 }
