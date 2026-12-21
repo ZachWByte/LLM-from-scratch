@@ -69,9 +69,9 @@ ts::Tensor head::BackWard(const ts::Tensor& t, float LR) {
 }
 
 void head::NudgeWeights(const ts::Tensor& dQ, const ts::Tensor& dK, const ts::Tensor& dV, float LR) {
-    WeightQ = ts::TensorSubtract(WeightQ, ts::TensorScale(dQ, LR));
-    WeightK = ts::TensorSubtract(WeightK, ts::TensorScale(dK, LR));
-    WeightV = ts::TensorSubtract(WeightV, ts::TensorScale(dV, LR));
+    adamQ.Update(WeightQ, dQ, LR);
+    adamK.Update(WeightK, dK, LR);
+    adamV.Update(WeightV, dV, LR);
 }
 
 ts::Tensor feedforward::Forward(const ts::Tensor& t) {
@@ -113,10 +113,10 @@ ts::Tensor feedforward::BackWard(const ts::Tensor& t, float LR) {
 void feedforward::NudgeWeights(const ts::Tensor& dFW, const ts::Tensor& dFB, 
         const ts::Tensor& dSW, const ts::Tensor& dSB, float LR) {
 
-    FirstBias = ts::TensorSubtract(FirstBias, ts::TensorScale(dFB, LR));
-    FirstWeight = ts::TensorSubtract(FirstWeight, ts::TensorScale(dFW, LR));
-    SecondBias = ts::TensorSubtract(SecondBias, ts::TensorScale(dSB, LR));
-    SecondWeight = ts::TensorSubtract(SecondWeight, ts::TensorScale(dSW, LR));
+    adamFW.Update(FirstWeight, dFW, LR);
+    adamFB.Update(FirstBias, dFB, LR);
+    adamSW.Update(SecondWeight, dSW, LR);
+    adamSB.Update(SecondBias, dSB, LR);
 }
 
 // this is to add the residual obtains from both the head and feedforward networks
@@ -174,7 +174,7 @@ ts::Tensor block::BackwardHeads(const ts::Tensor& t, float LR) {
         gradIn = ts::TensorAdd(gradIn, HeadsStorage[i].BackWard(piece, LR));
     }
 
-    HeadCombiner = ts::TensorSubtract(HeadCombiner, ts::TensorScale(gradCombiner, LR));
+    adamHC.Update(HeadCombiner, gradCombiner, LR);
     return gradIn;
 }
 

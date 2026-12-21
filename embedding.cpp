@@ -131,16 +131,21 @@ ts::Tensor embed::ChunkEmbedder(const std::vector<int>& text) {
 void embed::Backward(const ts::Tensor& dE, float LR) {
     int textSize = SavedText.size();
 
+    ts::Tensor gradE(EmbedValues.Shape);
+    ts::Tensor gradP(PosEmbedValues.Shape);
+
     for(int i = 0; i < textSize; i++) {
         int TextID = SavedText[i];
         for (int j = 0; j < dimension; j++) {
             int position = i * dimension + j;
-            float dD = LR * dE.Data[position];
 
-            EmbedValues.Data[TextID * dimension + j] -= dD;
-            PosEmbedValues.Data[position] -= dD;
+            gradE.Data[TextID * dimension + j] += dE.Data[position];
+            gradP.Data[position] += dE.Data[position];
         }
     }
+
+    adamE.Update(EmbedValues, gradE, LR);
+    adamP.Update(PosEmbedValues, gradP, LR);
 }
 
 /*

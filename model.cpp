@@ -86,7 +86,7 @@ void Model::BackWard(const ts::Tensor& Difference, float LR) {
 
     ts::Tensor AfterTTS = ts::TensorMatrixMult(DifferenceTTS, ts::TensorTranspose(TensorToScore,0,1));
     // to adjust the weight of TensorToScore
-    TensorToScore = ts::TensorSubtract(TensorToScore, ts::TensorScale(GradTTS,LR));
+    adamTTS.Update(TensorToScore, GradTTS, LR);
 
 
     // now adjust the blocks:
@@ -180,18 +180,51 @@ bool Model::LoadBlock(const std::string& path) {
     std::string actual_location = path +  "/blocks.csv";
     std::ifstream file(actual_location);
 
-    if(!file) { std::cerr << "Unable to find " << path + "/embed.csv" << std::endl; return false; }
+    if(!file) { std::cerr << "Unable to find " << path + "/blocks.csv" << std::endl; return false; }
 
     // see how many blocks are there
     for(block& b : BlockLists) {
         for(head& h : b.HeadsStorage) {
-            ts::LoadTensor(file, h.WeightK);
+            if(!ts::LoadTensor(file, h.WeightQ) ||
+            !ts::LoadTensor(file, h.WeightK) ||
+            !ts::LoadTensor(file, h.WeightV) ) {
+                std::cerr << "Error Loading Weight" << std::endl; return false;
+            }
         }
+        if (!ts::LoadTensor(file, b.HeadCombiner)) return false;
+        if (!ts::LoadTensor(file, b.ff.FirstWeight) || 
+        !ts::LoadTensor(file, b.ff.FirstBias))  return false;
+        if (!ts::LoadTensor(file, b.ff.SecondWeight) || 
+        !ts::LoadTensor(file, b.ff.SecondBias)) return false;
     }
+    return true;
 }
 
+bool Model::SaveTTS(const std::string& path) {
+    std::string actual_location = path +  "/tts.csv";
+    std::ofstream file(actual_location);
 
+    if(!ts::SaveTensor(file, TensorToScore)) {
+        return false;
+    }
+    return true;
+}
 
+bool Model::LoadTTS(const std::string& path) {
+    std::string actual_location = path +  "/tts.csv";
+    std::ifstream file(actual_location);
+
+    if(!file) { std::cerr << "Unable to find " << path + "/tts.csv" << std::endl; return false; }
+
+    if(!ts::LoadTensor(file, TensorToScore)) {
+        return false;
+    }
+    return true;
+}
+
+bool Model::SaveModel(const std::string& path) {
+    return tokenizer_model.save(path) && SaveConfig(path) && SaveEmbed(path) && SaveBlock(path) && SaveTTS(path);
+}
 
 
 
@@ -219,8 +252,9 @@ int main() {
 
     // probably need a way to make thi sless 
     LLM.embed_model.TrainEmbeddings(LLM.tokenizer_model.EncodeText(textmsg), 1000, 1000, 0.1, 3, rng);
-
     auto& t = LLM.tokenizer_model;
+    /*
+    
     LLM.tokenizer_model.PrintVocabList();
     std::cout << "Words Similarlity Calculator" << std::endl;
     std::cout << LLM.embed_model.WordsSimilarCalculation(t, " woman", " man") << std::endl;
@@ -228,7 +262,7 @@ int main() {
     std::cout << LLM.embed_model.WordsSimilarCalculation(t, " end", " man") << std::endl;
     std::cout << LLM.embed_model.WordsSimilarCalculation(t, " rabbit", " horse") << std::endl;
     std::cout << LLM.embed_model.WordsSimilarCalculation(t, " woman", " girl") << std::endl;
-
+*/
     // now time to encode the text (haven't train it yet)
     
 

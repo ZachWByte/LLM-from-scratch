@@ -70,4 +70,27 @@ namespace ts {
     bool SaveTensor(std::ofstream& f, const Tensor& t);
 
     bool LoadTensor(std::ifstream& f, Tensor& t);
-}
+};
+
+struct AdamW {
+    ts::Tensor m, v;    
+    int step = 0;
+    float decay;
+
+    AdamW(const ts::Tensor& weight, float Decay = 0.01f)
+        : m(weight.Shape), v(weight.Shape), decay(Decay) {}
+
+    void Update(ts::Tensor& w, const ts::Tensor& grad, float LR) {
+        step++;
+        float fixM = 1.0f - std::pow(0.9f, (float)step);
+        float fixV = 1.0f - std::pow(0.999f, (float)step);
+
+        for (size_t i = 0; i < w.Data.size(); i++) {
+            float g = grad.Data[i];
+            m.Data[i] = 0.9f   * m.Data[i] + 0.1f   * g;        
+            v.Data[i] = 0.999f * v.Data[i] + 0.001f * g * g;     
+            float change = (m.Data[i] / fixM) / (std::sqrt(v.Data[i] / fixV) + 1e-8f);
+            w.Data[i] -= LR * (change + decay * w.Data[i]);
+        }
+    }
+};

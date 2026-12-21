@@ -16,6 +16,9 @@ struct embed {
     ts::Tensor ContextValues;
     ts::Tensor PosEmbedValues;
 
+    AdamW adamE{EmbedValues, 0.0f}; 
+    AdamW adamP{PosEmbedValues, 0.0f};
+
     // P is the chunk position size (ie. how large can a chunk be.)
     embed(int V, int D, int P, std::mt19937& rng) : 
     vocab_size(V), dimension(D), maxchunk_size(P), EmbedValues({vocab_size, dimension}), 

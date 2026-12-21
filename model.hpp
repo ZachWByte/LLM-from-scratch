@@ -42,6 +42,8 @@ struct Model {
     // keep track of the tensor value before i give it to tensortoscore
     ts::Tensor BeforeTensorToScore;
 
+    AdamW adamTTS{TensorToScore};
+
 
     Model(ModelConfig m, std::mt19937& RNG) : Config(m), 
     tokenizer_model({Config.vocab_size}), 
@@ -72,19 +74,25 @@ struct Model {
 
     // saving feature of the model:
     bool SaveConfig(const std::string& path);
+    static ModelConfig LoadConfig(const std::string& path);
 
-    ModelConfig LoadConfig(const std::string& path);
-
-    // stuff to load
     bool SaveEmbed(const std::string& path);
     bool LoadEmbed(const std::string& path);
 
     bool SaveBlock(const std::string& path);
     bool LoadBlock(const std::string& path);
 
+    bool SaveTTS(const std::string& path);
+    bool LoadTTS(const std::string& path);
+
     Model(const std::string& path, std::mt19937& rng) : Model(LoadConfig(path), rng) {
-        // here probablye have more model stuff idk
+        tokenizer_model.load(path);
+        LoadEmbed(path);
+        LoadBlock(path);
+        LoadTTS(path);
     };
+
+    bool SaveModel(const std::string& path);
     
 };
 

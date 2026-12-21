@@ -17,6 +17,9 @@ struct head {
     ts::Tensor Q, K, V;
     // this is the results after cross product
 
+    // this is for the adam optimiser:
+    AdamW adamQ{WeightQ}, adamK{WeightK}, adamV{WeightV};
+
     // this is for backpropagation
     ts::Tensor SavedA, SavedX;
 
@@ -49,6 +52,8 @@ struct feedforward {
 
     ts::Tensor FirstWeight, FirstBias;
     ts::Tensor SecondWeight, SecondBias;
+
+    AdamW adamFW{FirstWeight}, adamFB{FirstBias, 0.0f}; AdamW adamSW{SecondWeight}, adamSB{SecondBias, 0.0f};
 
     // this is mainly for backpropagation:
     ts::Tensor BeforeFF, BeforeGeLU, AfterGeLU;
@@ -84,6 +89,8 @@ struct block {
 
     ts::Tensor SavedJoined; // this is for backpropagation
     ts::Tensor HeadCombiner; // this [dimension, dimension]
+
+    AdamW adamHC{HeadCombiner};
     
     block(int dim, int maxchunksize, int headsize, std::mt19937& rng) : 
     dimension(dim), max_chunksize(maxchunksize), head_size(headsize), SavedJoined({0,0}),
