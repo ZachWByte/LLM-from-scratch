@@ -16,9 +16,12 @@ struct head {
     ts::Tensor Q, K, V;
     // this is the results after cross product
 
+    // this is for backpropagation
+    ts::Tensor SavedA, SavedX;
+
     head(int Dim, int MaxChunkSize, std::mt19937& rng) : dimension(Dim), maxchunk_size(MaxChunkSize),
     WeightQ({dimension, dimension}), WeightK({dimension, dimension}), WeightV({dimension, dimension}),
-    Q({0,0}), K({0,0}), V({0,0}) {
+    Q({0,0}), K({0,0}), V({0,0}), SavedA({0,0}), SavedX({0,0}) {
         std::normal_distribution<float> Generator(0.00f, 0.02f);
 
         for(int i = 0; i < dimension * dimension; i++) {
@@ -29,6 +32,10 @@ struct head {
     };
 
     ts::Tensor Forward(const ts::Tensor& t);
+
+    // for backpropagtion:
+    ts::Tensor BackWard(const ts::Tensor& t, float LR);
+    void NudgeWeights(const ts::Tensor& dQ, const ts::Tensor& dK, const ts::Tensor& dV, float LR);
 
     private:
     void Calculate(const ts::Tensor& t);

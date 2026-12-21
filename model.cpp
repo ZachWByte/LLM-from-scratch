@@ -31,6 +31,65 @@ int Model::PredictNextToken(const std::vector<int>& Chunk) {
     return best_id;
 }
 
+// the main training for the blocks
+void Model::Train(const std::string& Text, int epochs, int steps, float LR) {
+    std::vector<int> EncodedText = tokenizer_model .EncodeText(Text);
+
+    std::uniform_int_distribution<int> RNGLength(3, max_chunk_size);
+    
+
+    for(int e = 0; e < epochs; e++) {
+        int randomLength = RNGLength(rng);
+        std::uniform_int_distribution<int> RNGPosition(0, EncodedText.size() - 1 - randomLength);
+
+        float total_loss = 0.0f;
+
+        // for each epoch the length is fixed
+        for (int s = 0; s < steps; s++) {
+            int start = RNGPosition(rng);
+            std::vector<int> Chunk(EncodedText.begin() + start, EncodedText.begin() + start + randomLength);
+            std::vector<int> Answers(EncodedText.begin() + start + 1, 
+                EncodedText.begin() + start + randomLength + 1);
+
+            // obtain the score and softmax
+            ts::Tensor Prob = Forward(Chunk);
+            ts::Tensor ProbSoftMaxed = ts::TensorSoftMax(Prob);
+
+            // calculate the loss (this is just to see the model's eff)
+            for(int i = 0; i < randomLength; i++) {
+                int spot = i * vocab_size + Answers[i];
+                total_loss += -std::log(ProbSoftMaxed.Data[spot]); // this is just to keep track of loss over time
+                ProbSoftMaxed.Data[spot] -= 1.0f; // only subtract away the correct answer
+                // the loss for previous is literally just - of the current value (because its 0)
+            }
+            BackWard(ProbSoftMaxed, LR);
+
+            // run it throuhg the backpropagation
+        }
+
+        std::cout << " ---- Epoch " << e << " -----" << "\n";
+        std::cout << "Loss: " << total_loss / (steps * randomLength) << "\n";
+
+        
+    }
+}
+
+// this function takes in the difference and blame each part (and alters the weight)
+void Model::BackWard(const ts::Tensor& Difference, float LR) {
+    // blame TensorToScore:
+    int chunk_size = Difference.Shape[0];
+    ts::Tensor DifferenceTTS = ts::TensorScale(Difference, 1.0f/chunk_size);
+
+    // get the past gradient Descent
+    ts::Tensor GradTTS = ts::TensorMatrixMult(ts::TensorTranspose(BeforeTensorToScore, 0, 1), DifferenceTTS);
+
+
+    ts::Tensor AfterTTS = ts::TensorMatrixMult(DifferenceTTS, ts::TensorTranspose(TensorToScore,0,1));
+    // to adjust the weight of TensorToScore
+    TensorToScore = ts::TensorSubtract(TensorToScore, ts::TensorScale(GradTTS,LR));
+    
+}
+
 
 int main() {
     std::string textmsg = OpenReadFile("text.txt");
@@ -71,10 +130,15 @@ int main() {
     for(const int& x : Short_Chunk)
     std::cout << x << " ";
 
-    int x = LLM.PredictNextToken(Short_Chunk);
+    //int x = LLM.PredictNextToken(Short_Chunk);
 
-    std::cout << " the next id is " << x << std::endl;
+    LLM.Train(textmsg, 20, 25, 0.01f);
+
+    //std::cout << " the next id is " << x << std::endl;
 
 
 }
+
+
+
 

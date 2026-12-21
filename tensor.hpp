@@ -37,6 +37,9 @@ namespace ts {
 
     // here are some functions to help
     Tensor TensorAdd(const Tensor& a, const Tensor& b);
+    Tensor TensorAddThree(const Tensor& a, const Tensor& b, const Tensor& c);
+
+    Tensor TensorSubtract(const Tensor& a, const Tensor& b);
 
     Tensor TensorMultiply(const Tensor& a, const Tensor& b);
 
@@ -51,5 +54,7 @@ namespace ts {
 
     Tensor TensorScale(const Tensor& t, float scale);
 
-    Tensor TensorGeLU(const ts::Tensor& t);
+    Tensor TensorGeLU(const Tensor& t);
+
+    Tensor ReverseSoftMax(const Tensor& t, const Tensor& gradT);
 }

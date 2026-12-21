@@ -43,5 +43,9 @@ struct Model {
 
     // create a load and save function (eventually)
     int PredictNextToken(const std::vector<int>& Chunk);
+
+    void Train(const std::string& Text, int epochs, int steps, float LR);
+
+    void BackWard(const ts::Tensor& Difference, float LR);
 };
 

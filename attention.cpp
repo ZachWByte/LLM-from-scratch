@@ -19,6 +19,7 @@ ts::Tensor head::Forward(const ts::Tensor& t) {
     word 2:   Q[2]·K[0]   Q[2]·K[1]   Q[2]·K[2]
     (chunk_attention)
     */
+    SavedX = t;
     ts::Tensor ScoreTensor = ts::TensorMatrixMult(Q, ts::TensorTranspose(K, 0, 1));
 
     // this part is to mkae it smaller so its 
@@ -32,7 +33,45 @@ ts::Tensor head::Forward(const ts::Tensor& t) {
     }
 
     ScoreTensor = ts::TensorSoftMax(ScoreTensor);
+    SavedA = ScoreTensor;
     return ts::TensorMatrixMult(ScoreTensor, V);
+}
+
+ts::Tensor head::BackWard(const ts::Tensor& t, float LR) {
+    int chunk_size = t.Shape[0];
+    
+    // to undo the first line: TensorMatrixMult:
+    ts::Tensor gradV = ts::TensorMatrixMult(ts::TensorTranspose(SavedA, 0, 1), t);
+    ts::Tensor gradA = ts::TensorMatrixMult(t, ts::TensorTranspose(V, 0, 1));
+
+    // to undo the softmax and the squareroot:
+    ts::Tensor gradScores = ts::TensorScale(ts::ReverseSoftMax(SavedA, gradA), 1.f/std::sqrt(static_cast<float>(dimension)));
+
+    // undo the Q x trnapose(K):
+    ts::Tensor gradQ = ts::TensorMatrixMult(gradScores, K);
+    ts::Tensor gradK = ts::TensorMatrixMult(ts::TensorTranspose(gradScores, 0, 1), Q);
+
+    // edit the weight:
+    ts::Tensor TransposedX = ts::TensorTranspose(SavedX, 0, 1);
+    ts::Tensor gradWeightQ = ts::TensorMatrixMult(TransposedX, gradQ);
+    ts::Tensor gradWeightK = ts::TensorMatrixMult(TransposedX, gradK);
+    ts::Tensor gradWeightV = ts::TensorMatrixMult(TransposedX, gradV);
+
+    // the pass for the next value
+    
+    ts::Tensor NextGrad = ts::TensorAddThree(ts::TensorMatrixMult(gradQ, ts::TensorTranspose(WeightQ,0,1)),
+    ts::TensorMatrixMult(gradK, ts::TensorTranspose(WeightK,0,1)),
+    ts::TensorMatrixMult(gradV, ts::TensorTranspose(WeightV,0,1)));
+    
+    NudgeWeights(gradWeightQ, gradWeightK, gradWeightV, LR);
+    return NextGrad;
+
+}
+
+void head::NudgeWeights(const ts::Tensor& dQ, const ts::Tensor& dK, const ts::Tensor& dV, float LR) {
+    WeightQ = ts::TensorSubtract(WeightQ, ts::TensorScale(dQ, LR));
+    WeightK = ts::TensorSubtract(WeightK, ts::TensorScale(dK, LR));
+    WeightV = ts::TensorSubtract(WeightV, ts::TensorScale(dV, LR));
 }
 
 ts::Tensor feedforward::Forward(const ts::Tensor& t) {
@@ -54,3 +93,4 @@ ts::Tensor block::Forward(const ts::Tensor& t) {
     return ts::TensorAdd(NewTensor, resultFF);
     
 }
+

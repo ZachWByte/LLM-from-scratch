@@ -41,6 +41,32 @@ namespace ts {
         return NewTensor;
     }
 
+    Tensor TensorAddThree(const Tensor& a, const Tensor& b, const Tensor& c) {
+        if (a.Shape != b.Shape || a.Shape != c.Shape) {
+            std::cerr << "Shape does not match (Addition of Three Tensors!)" << std::endl;
+        }
+
+        Tensor NewTensor(a.Shape);
+        for(int i = 0; i < a.Data.size(); i++) {
+            NewTensor.Data[i] = a.Data[i] + b.Data[i] + c.Data[i];
+        }
+        return NewTensor;
+    }
+
+    Tensor TensorSubtract(const Tensor& a, const Tensor& b) {
+        // check that its the same shape
+        if(a.Shape != b.Shape && b.Data.size() != a.Shape.back()) 
+            std::cerr << "Shape does not match (Subtract)" << std::endl;
+
+        // create a new tensor
+        Tensor NewTensor = a;
+        int size_b = b.Data.size();
+        for(int i = 0; i < a.Data.size(); i++) {
+            NewTensor.Data[i] -= b.Data[i % size_b];
+        }
+        return NewTensor;
+    }
+
     
 
     Tensor TensorMultiply(const Tensor& a, const Tensor& b) {
@@ -181,5 +207,33 @@ namespace ts {
             v = 0.5f * v * (1.0f + std::erf(v / std::sqrt(2.0f)));
         }
         return NewTensor;
+    }
+
+    Tensor ReverseSoftMax(const Tensor& t, const Tensor& gradT) {
+        // ensure that the shpae matches
+        if(t.Shape != gradT.Shape) {
+            std::cerr << "ReverseSoftMax: The shape does not match!" << std::endl;
+        }
+
+        Tensor gradS(t.Shape);
+        
+        int columns = t.Shape.back();
+        int rows = t.Shape.size() / columns;
+
+        for(int i = 0; i < rows; i++) {
+            int start = i * columns;
+
+            float average = 0.0f;
+
+            for(int j = 0; j < columns; j++) {
+                average += t.Data[start + j] * gradT.Data[start + j];
+            }
+
+            for (int j = 0; j < columns; j++) {
+                gradS.Data[start+j] = t.Data[start + j] * (gradT.Data[start+j] - average);
+            }
+        }
+
+        return gradS;
     }
 }
